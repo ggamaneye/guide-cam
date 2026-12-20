@@ -6,12 +6,13 @@
 <title>구도 가이드 카메라</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
 html,body{margin:0;height:100%;background:#000;color:#fff;font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;overflow:hidden}
-#stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+#stage{position:fixed;inset:0}
 video,canvas#ov{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-#tip{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 12px);background:rgba(0,0,0,.55);border-radius:14px;padding:10px 14px;font-size:16px;line-height:1.4;text-align:center;backdrop-filter:blur(6px)}
+#tip{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 12px);background:rgba(0,0,0,.55);border-radius:14px;padding:10px 14px;font-size:16px;line-height:1.4;text-align:center;pointer-events:none}
 #tip.ok{background:rgba(30,160,80,.75)}
-#sub{font-size:12px;opacity:.8;margin-top:2px}
+#sub{font-size:12px;opacity:.85;margin-top:2px}
 #bar{position:fixed;left:0;right:0;bottom:0;padding:10px 12px calc(env(safe-area-inset-bottom) + 14px);background:linear-gradient(transparent,rgba(0,0,0,.75));display:flex;flex-direction:column;gap:12px;align-items:center}
 .modes{display:flex;gap:8px}
 .modes button{border:0;border-radius:20px;padding:9px 18px;font-size:15px;background:rgba(255,255,255,.18);color:#fff}
@@ -20,9 +21,13 @@ video,canvas#ov{position:absolute;inset:0;width:100%;height:100%;object-fit:cove
 .small{border:0;background:rgba(255,255,255,.18);color:#fff;border-radius:50%;width:46px;height:46px;font-size:18px}
 #shot{width:68px;height:68px;border-radius:50%;border:4px solid #fff;background:rgba(255,255,255,.25)}
 #shot:active{background:#fff}
-#start{position:fixed;inset:0;background:#111;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:30px;text-align:center}
+#start{position:fixed;inset:0;background:#111;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:30px;text-align:center;z-index:5}
 #start button{border:0;background:#ffd23f;color:#000;font-size:18px;font-weight:700;border-radius:26px;padding:14px 34px}
 #start p{opacity:.75;font-size:14px;line-height:1.5;max-width:340px}
+#pv{position:fixed;inset:0;background:#000;z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px}
+#pv img{max-width:100%;max-height:72%;object-fit:contain;border-radius:8px}
+#pv p{margin:0;text-align:center;font-size:15px;line-height:1.5}
+#pv button{border:0;background:#ffd23f;color:#000;font-size:16px;font-weight:700;border-radius:22px;padding:11px 28px}
 </style>
 </head>
 <body>
@@ -49,12 +54,17 @@ video,canvas#ov{position:absolute;inset:0;width:100%;height:100%;object-fit:cove
 <button class="small" id="gridBtn" title="황금비/삼분할">▦</button>
 </div>
 </div>
+<div id="pv" hidden>
+<img id="pvimg" alt="촬영한 사진">
+<p>사진을 <b>길게 누르고</b> "사진에 저장"을 선택하세요.</p>
+<button id="pvclose">닫기</button>
+</div>
 <script>
 const $=id=>document.getElementById(id);
 const v=$('v'),cv=$('ov'),ctx=cv.getContext('2d');
 let mode='person',facing='environment',stream=null,golden=false;
 let roll=0,pitch=90,hasOri=false;
-let face=null,manual=null,detector=null,lastDet=0;
+let face=null,manual=null,detector=null,lastDet=0,detStatus='로딩 중';
 
 $('go').onclick=async()=>{
 try{
@@ -71,11 +81,11 @@ initDetector();requestAnimationFrame(loop);
 };
 async function openCam(){
 if(stream)stream.getTracks().forEach(t=>t.stop());
-stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,width:{ideal:1920},height:{ideal:1080}},audio:false});
+stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing},audio:false});
 v.srcObject=stream;await v.play();
 v.style.transform=facing==='user'?'scaleX(-1)':'none';
 }
-$('flip').onclick=()=>{facing=facing==='user'?'environment':'user';openCam()};
+$('flip').onclick=()=>{facing=facing==='user'?'environment':'user';face=null;openCam()};
 $('gridBtn').onclick=()=>{golden=!golden};
 document.querySelectorAll('.modes button').forEach(b=>b.onclick=()=>{
 document.querySelectorAll('.modes button').forEach(x=>x.classList.remove('on'));
@@ -84,12 +94,12 @@ b.classList.add('on');mode=b.dataset.m;manual=null;
 
 async function initDetector(){
 try{
-if('FaceDetector' in window){detector={type:'native',d:new FaceDetector({fastMode:true,maxDetectedFaces:4})};return}
+if('FaceDetector' in window){detector={type:'native',d:new FaceDetector({fastMode:true,maxDetectedFaces:4})};detStatus='자동';return}
 const m=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
 const fs=await m.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
 const d=await m.FaceDetector.createFromOptions(fs,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite'},runningMode:'VIDEO'});
-detector={type:'mp',d};
-}catch(e){detector=null}
+detector={type:'mp',d};detStatus='자동';
+}catch(e){detector=null;detStatus='사용 불가(탭으로 지정)'}
 }
 async function detect(){
 if(!detector||v.readyState<2)return;
@@ -117,10 +127,10 @@ const x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
 manual={cx:x,cy:y,h:null,n:1,t:performance.now(),manual:true};
 });
 
-function resize(){const d=devicePixelRatio||1;cv.width=cv.clientWidth*d;cv.height=cv.clientHeight*d}
-function line(x1,y1,x2,y2,c='rgba(255,255,255,.55)',w=1.5){ctx.strokeStyle=c;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke()}
-function dot(x,y,r,c){ctx.fillStyle=c;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill()}
-function ring(x,y,r,c,w=3){ctx.strokeStyle=c;ctx.lineWidth=w;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.stroke()}
+function resize(){const d=devicePixelRatio||1;const w=Math.round(cv.clientWidth*d),h=Math.round(cv.clientHeight*d);if(cv.width!==w)cv.width=w;if(cv.height!==h)cv.height=h}
+function line(x1,y1,x2,y2,c='rgba(255,255,255,.7)',w=2){ctx.strokeStyle=c;ctx.lineWidth=w*(devicePixelRatio||1);ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke()}
+function dot(x,y,r,c){ctx.fillStyle=c;ctx.beginPath();ctx.arc(x,y,r*(devicePixelRatio||1),0,7);ctx.fill()}
+function ring(x,y,r,c,w=3){ctx.strokeStyle=c;ctx.lineWidth=w*(devicePixelRatio||1);ctx.beginPath();ctx.arc(x,y,r*(devicePixelRatio||1),0,7);ctx.stroke()}
 function grid(W,H){
 const a=golden?0.382:1/3,b=golden?0.618:2/3;
 [a,b].forEach(p=>{line(W*p,0,W*p,H);line(0,H*p,W,H*p)});
@@ -131,8 +141,8 @@ function say(t,s='',ok=false){$('msg').textContent=t;$('sub').textContent=s;$('t
 function person(W,H){
 const [a,b]=grid(W,H);
 const s=manual||face;
-[[a,a],[b,a],[a,b],[b,b]].forEach(([x,y])=>ring(W*x,H*y,10,'rgba(255,210,63,.8)',2));
-if(!s){say('인물을 화면에 담아 주세요',detector?'얼굴을 자동 인식합니다':'인물의 얼굴을 한 번 탭하면 위치를 안내합니다');return}
+[[a,a],[b,a],[a,b],[b,b]].forEach(([x,y])=>ring(W*x,H*y,10,'rgba(255,210,63,.9)',2));
+if(!s){say('인물의 얼굴을 한 번 탭하세요','얼굴 자동 인식: '+detStatus+' · 탭하면 삼분할 위치를 안내합니다');return}
 const tx=Math.abs(s.cx-a)<Math.abs(s.cx-b)?a:b, ty=a;
 const x=s.cx*W,y=s.cy*H;
 dot(x,y,8,'#fff');ring(W*tx,H*ty,22,'#ffd23f');line(x,y,W*tx,H*ty,'#ffd23f',2);
@@ -150,16 +160,16 @@ ok?'눈높이가 삼분할 선에 맞았어요. 머리 위 여백도 확인하�
 }
 function land(W,H){
 const [a,b]=grid(W,H);
-line(0,H,W,0,'rgba(255,255,255,.18)',1);line(0,0,W,H,'rgba(255,255,255,.18)',1);
+line(0,H,W,0,'rgba(255,255,255,.25)',1);line(0,0,W,H,'rgba(255,255,255,.25)',1);
 const lvl=hasOri?roll:0;
 const rad=lvl*Math.PI/180;
 const L=W*0.34,cx=W/2,cy=H/2;
 const good=Math.abs(lvl)<1.5;
 line(cx-L*Math.cos(rad),cy-L*Math.sin(rad),cx+L*Math.cos(rad),cy+L*Math.sin(rad),good?'#4cd964':'#ff6b6b',3);
-line(cx-L*0.5,cy,cx-L*0.2,cy,'rgba(255,255,255,.8)',2);line(cx+L*0.2,cy,cx+L*0.5,cy,'rgba(255,255,255,.8)',2);
-ctx.fillStyle='rgba(255,210,63,.9)';ctx.font=(14*(devicePixelRatio||1))+'px sans-serif';ctx.textAlign='left';
+line(cx-L*0.5,cy,cx-L*0.2,cy,'rgba(255,255,255,.9)',2);line(cx+L*0.2,cy,cx+L*0.5,cy,'rgba(255,255,255,.9)',2);
+ctx.fillStyle='rgba(255,210,63,.95)';ctx.font=(14*(devicePixelRatio||1))+'px sans-serif';ctx.textAlign='left';
 ctx.fillText('위 1/3: 앞경치 강조',8,H*a-8);ctx.fillText('아래 1/3: 하늘 강조',8,H*b-8);
-if(!hasOri){say('수평선을 삼분할 선에 맞추세요','기울기 센서가 없어 수평 표시는 생략됩니다');return}
+if(!hasOri){say('수평선을 삼분할 선에 맞추세요','기울기 센서 권한이 없어 수평 표시는 생략됩니다');return}
 if(good)say('수평이 맞았어요!','수평선을 위/아래 1/3 선에 두고, 앞쪽에 길·물·돌 같은 요소를 대각선으로 배치하세요',true);
 else say(Math.abs(lvl).toFixed(0)+'° 기울었어요 — 폰을 '+(lvl>0?'왼쪽':'오른쪽')+'으로 돌리세요','수평선을 삼분할 선에 맞추세요');
 }
@@ -167,41 +177,50 @@ function food(W,H){
 const a=1/3,b=2/3;
 const flat=pitch<25,ang45=pitch>=30&&pitch<=65;
 const cx=W/2,cy=H/2;
-if(flat){
-ring(cx,cy,Math.min(W,H)*0.36,'rgba(255,255,255,.7)',2);ring(cx,cy,Math.min(W,H)*0.12,'rgba(255,255,255,.35)',1.5);
-line(cx,0,cx,H,'rgba(255,255,255,.35)');line(0,cy,W,cy,'rgba(255,255,255,.35)');
+if(!hasOri){
+grid(W,H);
+say('음식을 삼분할 교차점에 두세요','기울기 센서 권한이 없어 각도 판정은 생략됩니다(시작 시 모션 권한 허용)');
+}else if(flat){
+ring(cx,cy,Math.min(W,H)*0.36/(devicePixelRatio||1),'rgba(255,255,255,.8)',2);ring(cx,cy,Math.min(W,H)*0.12/(devicePixelRatio||1),'rgba(255,255,255,.4)',1.5);
+line(cx,0,cx,H,'rgba(255,255,255,.4)');line(0,cy,W,cy,'rgba(255,255,255,.4)');
 say('탑뷰(90°) 플랫레이','접시를 원 안에 두고, 둘레에 수저·음료 등을 대각선으로 배치하세요',true);
 }else if(ang45){
 grid(W,H);
-ring(W*b,H*b,Math.min(W,H)*0.2,'rgba(255,210,63,.85)',3);
+ring(W*b,H*b,Math.min(W,H)*0.2/(devicePixelRatio||1),'rgba(255,210,63,.9)',3);
 say('45° 앵글 좋음','주 음식을 노란 원(오른쪽 아래 교차점)에 두고 위쪽 여백은 배경으로 비우세요',true);
 }else{
 grid(W,H);
-say(pitch>=65?'폰을 더 눕혀 주세요':'45° 또는 90°가 좋아요',
-hasOri?`현재 각도 ${Math.round(pitch)}° — 45°(비스듬히) 또는 바로 위에서 90°로 찍어 보세요`:'기울기 센서가 없어 각도 표시는 생략됩니다');
+say(pitch>=65?'폰을 더 눕혀 주세요':'45° 또는 90°가 좋아요',`현재 각도 ${Math.round(pitch)}° — 45°(비스듬히) 또는 바로 위에서 90°로 찍어 보세요`);
 }
-if(hasOri){ctx.fillStyle='#fff';ctx.font=(13*(devicePixelRatio||1))+'px sans-serif';ctx.textAlign='right';ctx.fillText(Math.round(pitch)+'°',W-10,H-170*(devicePixelRatio||1));}
+if(hasOri){ctx.fillStyle='#fff';ctx.font=(14*(devicePixelRatio||1))+'px sans-serif';ctx.textAlign='right';ctx.fillText(Math.round(pitch)+'°',W-12,H-170*(devicePixelRatio||1));}
 }
 
 function loop(){
+try{
 resize();ctx.clearRect(0,0,cv.width,cv.height);
 if(mode==='person')detect();
 const W=cv.width,H=cv.height;
 if(mode==='person')person(W,H);else if(mode==='land')land(W,H);else food(W,H);
+}catch(e){say('오류: '+e.message)}
 requestAnimationFrame(loop);
 }
 
 $('shot').onclick=()=>{
+if(!v.videoWidth)return;
 const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;
 const g=c.getContext('2d');
 if(facing==='user'){g.translate(c.width,0);g.scale(-1,1)}
 g.drawImage(v,0,0);
-c.toBlob(b=>{
-const u=URL.createObjectURL(b),a=document.createElement('a');
-a.href=u;a.download='photo_'+Date.now()+'.jpg';a.click();
-setTimeout(()=>URL.revokeObjectURL(u),3000);
+c.toBlob(async b=>{
+if(!b)return;
+const f=new File([b],'photo_'+Date.now()+'.jpg',{type:'image/jpeg'});
+try{
+if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});return}
+}catch(e){if(e&&e.name==='AbortError')return}
+$('pvimg').src=URL.createObjectURL(b);$('pv').hidden=false;
 },'image/jpeg',0.95);
 };
+$('pvclose').onclick=()=>{$('pv').hidden=true};
 </script>
 </body>
 </html>
