@@ -13,12 +13,24 @@ video,canvas#ov{position:absolute;inset:0;width:100%;height:100%;object-fit:cove
 #tip{position:fixed;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 12px);background:rgba(0,0,0,.55);border-radius:14px;padding:10px 14px;font-size:16px;line-height:1.4;text-align:center;pointer-events:none}
 #tip.ok{background:rgba(30,160,80,.75)}
 #sub{font-size:12px;opacity:.85;margin-top:2px}
+#score{position:fixed;right:12px;top:calc(env(safe-area-inset-top) + 92px);width:64px;height:64px;border-radius:50%;background:rgba(0,0,0,.55);border:3px solid #ffd23f;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none}
+#score b{font-size:22px;line-height:1}
+#score span{font-size:10px;opacity:.85}
+#exp{position:fixed;left:12px;top:calc(env(safe-area-inset-top) + 100px);padding:6px 12px;border-radius:14px;background:rgba(0,0,0,.55);font-size:13px;pointer-events:none;border:2px solid #4cd964}
+#cd{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;font-size:140px;font-weight:700;pointer-events:none;text-shadow:0 2px 16px #000;z-index:4}
+#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 170px);transform:translateX(-50%);background:rgba(0,0,0,.7);padding:8px 16px;border-radius:16px;font-size:14px;pointer-events:none;z-index:4}
 #bar{position:fixed;left:0;right:0;bottom:0;padding:10px 12px calc(env(safe-area-inset-bottom) + 14px);background:linear-gradient(transparent,rgba(0,0,0,.75));display:flex;flex-direction:column;gap:12px;align-items:center}
 .modes{display:flex;gap:6px}
 .modes button{border:0;border-radius:20px;padding:9px 14px;font-size:14px;background:rgba(255,255,255,.18);color:#fff}
 .modes button.on{background:#ffd23f;color:#000;font-weight:700}
+.comps{display:flex;gap:5px;flex-wrap:wrap;justify-content:center}
+.comps button{border:0;border-radius:16px;padding:6px 10px;font-size:12px;background:rgba(255,255,255,.14);color:#fff}
+.comps button.on{background:#fff;color:#000;font-weight:700}
 .row{display:flex;align-items:center;justify-content:space-between;width:100%;max-width:420px}
-.small{border:0;background:rgba(255,255,255,.18);color:#fff;border-radius:50%;width:46px;height:46px;font-size:18px}
+.grp{display:flex;gap:8px;width:100px}
+.grp:last-child{justify-content:flex-end}
+.small{border:0;background:rgba(255,255,255,.18);color:#fff;border-radius:50%;width:46px;height:46px;font-size:16px}
+.small.off{opacity:.45}
 #shot{width:68px;height:68px;border-radius:50%;border:4px solid #fff;background:rgba(255,255,255,.25)}
 #shot:active{background:#fff}
 #start{position:fixed;inset:0;background:#111;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:30px;text-align:center;z-index:5}
@@ -33,7 +45,7 @@ video,canvas#ov{position:absolute;inset:0;width:100%;height:100%;object-fit:cove
 <body>
 <div id="start">
 <h2>구도 가이드 카메라</h2>
-<p>인물 · 전신 · 풍경 · 음식 모드별로 구도 가이드를 화면에 겹쳐 보여 줍니다. 카메라와 기울기 센서 권한이 필요하며, 영상은 기기 밖으로 전송되지 않습니다.</p>
+<p>인물 · 전신 · 풍경 · 음식 모드별로 구도 가이드와 점수를 화면에 겹쳐 보여 줍니다. 카메라와 기울기 센서 권한이 필요하며, 영상은 기기 밖으로 전송되지 않습니다.</p>
 <button id="go">시작하기</button>
 <p id="err" style="color:#ff8a8a"></p>
 </div>
@@ -42,6 +54,10 @@ video,canvas#ov{position:absolute;inset:0;width:100%;height:100%;object-fit:cove
 <canvas id="ov"></canvas>
 </div>
 <div id="tip" hidden><div id="msg">-</div><div id="sub"></div></div>
+<div id="score" hidden><b id="scoreNum">-</b><span>구도 점수</span></div>
+<div id="exp" hidden>노출 -</div>
+<div id="cd" hidden></div>
+<div id="toast" hidden></div>
 <div id="bar" hidden>
 <div class="modes">
 <button data-m="person" class="on">인물</button>
@@ -49,10 +65,19 @@ video,canvas#ov{position:absolute;inset:0;width:100%;height:100%;object-fit:cove
 <button data-m="land">풍경</button>
 <button data-m="food">음식</button>
 </div>
+<div class="comps">
+<button data-c="thirds" class="on">삼분할</button><button data-c="golden">황금비</button><button data-c="sym">대칭</button><button data-c="lead">리딩라인</button><button data-c="frame">프레임</button><button data-c="space">여백</button><button data-c="diag">대각선</button><button data-c="center">중앙</button>
+</div>
 <div class="row">
+<div class="grp">
 <button class="small" id="flip" title="전/후면">⟳</button>
+<button class="small" id="timerBtn" title="타이머">⏱</button>
+</div>
 <button id="shot" aria-label="촬영"></button>
+<div class="grp">
 <button class="small" id="gridBtn" title="황금비/삼분할">▦</button>
+<button class="small" id="eyeBtn" title="가이드 표시/숨김">👁</button>
+</div>
 </div>
 </div>
 <div id="pv" hidden>
@@ -63,7 +88,9 @@ video,canvas#ov{position:absolute;inset:0;width:100%;height:100%;object-fit:cove
 <script>
 const $=id=>document.getElementById(id);
 const v=$('v'),cv=$('ov'),ctx=cv.getContext('2d');
-let mode='person',facing='environment',stream=null,golden=false;
+const DPR=()=>devicePixelRatio||1;
+let mode='person',facing='environment',stream=null;
+let comp='thirds',golden=false,showGuide=true,timerSec=0,counting=false;
 let roll=0,pitch=90,hasOri=false;
 let face=null,manual=null,detector=null,lastDet=0,detStatus='로딩 중';
 
@@ -76,7 +103,7 @@ window.addEventListener('deviceorientation',e=>{
 if(e.gamma==null)return;hasOri=true;roll=e.gamma;pitch=e.beta;
 });
 await openCam();
-$('start').hidden=true;$('stage').hidden=false;$('tip').hidden=false;$('bar').hidden=false;
+$('start').hidden=true;$('stage').hidden=false;$('tip').hidden=false;$('bar').hidden=false;$('score').hidden=false;$('exp').hidden=false;
 initDetector();requestAnimationFrame(loop);
 }catch(e){$('err').textContent='카메라를 열 수 없습니다: '+e.message+' (HTTPS와 카메라 권한을 확인하세요)'}
 };
@@ -86,8 +113,13 @@ stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing},audi
 v.srcObject=stream;await v.play();
 v.style.transform=facing==='user'?'scaleX(-1)':'none';
 }
+function toast(t){const el=$('toast');el.textContent=t;el.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>{el.hidden=true},1300)}
 $('flip').onclick=()=>{facing=facing==='user'?'environment':'user';face=null;openCam()};
-$('gridBtn').onclick=()=>{golden=!golden};
+function syncComp(){document.querySelectorAll('.comps button').forEach(x=>x.classList.toggle('on',x.dataset.c===comp))}
+$('gridBtn').onclick=()=>{golden=!golden;comp=golden?'golden':'thirds';syncComp();toast(golden?'황금비':'삼분할')};
+document.querySelectorAll('.comps button').forEach(b=>b.onclick=()=>{comp=b.dataset.c;golden=comp==='golden';syncComp()});
+$('eyeBtn').onclick=()=>{showGuide=!showGuide;$('eyeBtn').classList.toggle('off',!showGuide);toast(showGuide?'가이드 표시':'가이드 숨김')};
+$('timerBtn').onclick=()=>{timerSec=timerSec===0?3:timerSec===3?10:0;$('timerBtn').textContent=timerSec?'⏱'+timerSec:'⏱';toast(timerSec?timerSec+'초 타이머':'타이머 끔')};
 document.querySelectorAll('.modes button').forEach(b=>b.onclick=()=>{
 document.querySelectorAll('.modes button').forEach(x=>x.classList.remove('on'));
 b.classList.add('on');mode=b.dataset.m;manual=null;
@@ -95,7 +127,7 @@ b.classList.add('on');mode=b.dataset.m;manual=null;
 
 async function initDetector(){
 try{
-if('FaceDetector' in window){detector={type:'native',d:new FaceDetector({fastMode:true,maxDetectedFaces:4})};detStatus='자동';return}
+if('FaceDetector' in window){detector={type:'native',d:new FaceDetector({fastMode:true,maxDetectedFaces:6})};detStatus='자동';return}
 const m=await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
 const fs=await m.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
 const d=await m.FaceDetector.createFromOptions(fs,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/face_detector/blaze_face_short_range/float16/1/blaze_face_short_range.tflite'},runningMode:'VIDEO'});
@@ -117,13 +149,33 @@ if(detector.type==='native'){
 const r=await detector.d.detect(v);boxes=r.map(f=>f.boundingBox);
 }else{
 const r=detector.d.detectForVideo(v,now);
-boxes=r.detections.map(x=>x.boundingBox).map(b=>({x:b.originX,y:b.originY,width:b.width,height:b.height}));
+boxes=r.detections.map(x=>({x:x.boundingBox.originX,y:x.boundingBox.originY,width:x.boundingBox.width,height:x.boundingBox.height,kp:x.keypoints}));
 }
 if(boxes.length){
-const b=boxes.sort((a,c)=>c.width*c.height-a.width*a.height)[0];
-let cx=((b.x+b.width/2)*k.sc+k.ox)/k.sw,cy=((b.y+b.height/2)*k.sc+k.oy)/k.sh;
+const fs=boxes.map(b=>{
+const L=(b.x*k.sc+k.ox)/k.sw,R=((b.x+b.width)*k.sc+k.ox)/k.sw,T=(b.y*k.sc+k.oy)/k.sh,B=((b.y+b.height)*k.sc+k.oy)/k.sh;
+let gaze=0,eyeY=null;
+if(b.kp&&b.kp.length>=3){
+const nose=b.kp[2],mid=(b.kp[0].x+b.kp[1].x)/2;
+gaze=Math.max(-1,Math.min(1,(nose.x-mid)*8));if(facing==='user')gaze=-gaze;
+eyeY=((b.kp[0].y+b.kp[1].y)/2*k.H*k.sc+k.oy)/k.sh;
+}
+return{L,R,T,B,h:B-T,cy:(T+B)/2,gaze,eyeY,area:(R-L)*(B-T)};
+}).sort((a,c)=>c.area-a.area);
+const big=fs[0],n=fs.length;
+let cx=(Math.min(...fs.map(f=>f.L))+Math.max(...fs.map(f=>f.R)))/2;
 if(facing==='user')cx=1-cx;
-face={cx,cy,h:b.height*k.sc/k.sh,n:boxes.length,t:now};
+const eyes=fs.map(f=>f.eyeY).filter(e=>e!=null);
+face={
+cx,
+cy:n>1?fs.reduce((s,f)=>s+f.cy,0)/n:big.cy,
+h:big.h,
+top:Math.min(...fs.map(f=>f.T)),
+n,t:now,
+gaze:n>1?fs.reduce((s,f)=>s+f.gaze,0)/n:big.gaze,
+eyeY:n>1?(eyes.length===n?eyes.reduce((s,e)=>s+e,0)/n:null):big.eyeY,
+group:n>1
+};
 }else if(face&&now-face.t>800)face=null;
 }catch(e){}
 }
@@ -134,24 +186,75 @@ const x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
 manual={cx:x,cy:y,h:null,n:1,t:performance.now(),manual:true};
 });
 
-function resize(){const d=devicePixelRatio||1;const w=Math.round(cv.clientWidth*d),h=Math.round(cv.clientHeight*d);if(cv.width!==w)cv.width=w;if(cv.height!==h)cv.height=h}
-function line(x1,y1,x2,y2,c='rgba(255,255,255,.7)',w=2){ctx.strokeStyle=c;ctx.lineWidth=w*(devicePixelRatio||1);ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke()}
-function dot(x,y,r,c){ctx.fillStyle=c;ctx.beginPath();ctx.arc(x,y,r*(devicePixelRatio||1),0,7);ctx.fill()}
-function ring(x,y,r,c,w=3){ctx.strokeStyle=c;ctx.lineWidth=w*(devicePixelRatio||1);ctx.beginPath();ctx.arc(x,y,r*(devicePixelRatio||1),0,7);ctx.stroke()}
+/* 노출·역광 판정 */
+const lc=document.createElement('canvas'),lx=lc.getContext('2d',{willReadFrequently:true});
+let lum={all:128,face:null},lastLum=0;
+function sampleLum(now){
+if(now-lastLum<500||!v.videoWidth)return;lastLum=now;
+try{
+const k=cover(),cw=k.sw/k.sc,ch=k.sh/k.sc,sx=(k.W-cw)/2,sy=(k.H-ch)/2;
+const w=32,h=Math.max(8,Math.round(32*k.sh/k.sw));
+lc.width=w;lc.height=h;lx.drawImage(v,sx,sy,cw,ch,0,0,w,h);
+const d=lx.getImageData(0,0,w,h).data;
+let sum=0;for(let i=0;i<d.length;i+=4)sum+=0.299*d[i]+0.587*d[i+1]+0.114*d[i+2];
+lum.all=sum/(w*h);lum.face=null;
+const s=(mode==='person'||mode==='full')&&(manual||face);
+if(s){
+const fx=(facing==='user'?1-s.cx:s.cx)*w,fy=s.cy*h,hh=(s.h||0.08)*h/2;
+const x0=Math.max(0,Math.floor(fx-hh)),x1=Math.min(w,Math.ceil(fx+hh)),y0=Math.max(0,Math.floor(fy-hh)),y1=Math.min(h,Math.ceil(fy+hh));
+let fsum=0,cnt=0;
+for(let y=y0;y<y1;y++)for(let x=x0;x<x1;x++){const i=(y*w+x)*4;fsum+=0.299*d[i]+0.587*d[i+1]+0.114*d[i+2];cnt++}
+if(cnt)lum.face=fsum/cnt;
+}
+}catch(e){}
+}
+function expState(){
+const a=lum.all,f=lum.face;
+if(f!=null&&a>90&&f<a*0.6)return{t:'역광',c:'#ff6b6b',tip:'얼굴이 어두워요: 밝은 쪽을 등지고 서거나 위치를 옮기세요'};
+if(a<55)return{t:'어두움',c:'#ff6b6b',tip:'너무 어두워요: 밝은 곳으로 이동하세요'};
+if(a>205)return{t:'밝음',c:'#ffd23f',tip:'너무 밝아요: 그늘이나 다른 각도를 찾아보세요'};
+return{t:'적정',c:'#4cd964',tip:''};
+}
+
+function resize(){const d=DPR();const w=Math.round(cv.clientWidth*d),h=Math.round(cv.clientHeight*d);if(cv.width!==w)cv.width=w;if(cv.height!==h)cv.height=h}
+function line(x1,y1,x2,y2,c='rgba(255,255,255,.7)',w=2){ctx.strokeStyle=c;ctx.lineWidth=w*DPR();ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke()}
+function dot(x,y,r,c){ctx.fillStyle=c;ctx.beginPath();ctx.arc(x,y,r*DPR(),0,7);ctx.fill()}
+function ring(x,y,r,c,w=3){ctx.strokeStyle=c;ctx.lineWidth=w*DPR();ctx.beginPath();ctx.arc(x,y,r*DPR(),0,7);ctx.stroke()}
 function grid(W,H){
 const a=golden?0.382:1/3,b=golden?0.618:2/3;
 [a,b].forEach(p=>{line(W*p,0,W*p,H);line(0,H*p,W,H*p)});
 return[a,b];
 }
-function say(t,s='',ok=false){$('msg').textContent=t;$('sub').textContent=s;$('tip').classList.toggle('ok',ok)}
+/* 인스타 유명 구도 가이드 */
+function compGuide(W,H){
+const d=DPR();const tx=(t,x,y)=>{ctx.fillStyle='rgba(255,210,63,.95)';ctx.font=(13*d)+'px sans-serif';ctx.textAlign='center';ctx.fillText(t,x,y)};
+if(comp==='sym'){line(W/2,0,W/2,H,'#ffd23f',2);line(0,H/2,W,H/2,'rgba(255,255,255,.35)',1);tx('좌우 대칭축에 피사체·건물 중심을 맞추세요',W/2,H*0.72)}
+else if(comp==='lead'){line(0,H,W*0.42,H*0.42,'#ffd23f',2);line(W,H,W*0.58,H*0.42,'#ffd23f',2);ring(W/2,H*0.42,16,'#ffd23f');tx('길·난간·그림자가 노란 원으로 모이게',W/2,H*0.72)}
+else if(comp==='frame'){ctx.strokeStyle='#ffd23f';ctx.lineWidth=3*d;ctx.strokeRect(W*0.14,H*0.16,W*0.72,H*0.6);tx('문·창·아치·나뭇가지로 액자처럼 감싸세요',W/2,H*0.82)}
+else if(comp==='space'){ring(W*0.3,H*0.68,18,'#ffd23f');tx('피사체는 작게 아래쪽, 위는 하늘·벽 여백으로',W/2,H*0.3)}
+else if(comp==='diag'){line(0,H,W,0,'#ffd23f',2);line(0,H*0.75,W,H*0.25,'rgba(255,255,255,.35)',1)}
+else if(comp==='center'){ring(W/2,H/2,Math.min(W,H)*0.22/d,'#ffd23f',2);dot(W/2,H/2,5,'#ffd23f')}
+}
+function say(t,s='',ok=false){
+const e=expState();
+$('msg').textContent=t;$('sub').textContent=s+(e.tip&&s?' · ':'')+e.tip;$('tip').classList.toggle('ok',ok&&!e.tip);
+}
+const clamp01=x=>Math.max(0,Math.min(1,x));
+const falloff=(d,tol)=>clamp01(1-Math.abs(d)/tol);
+function setScore(n){const el=$('scoreNum');if(n==null){el.textContent='-';$('score').style.borderColor='#ffd23f';return}n=Math.round(Math.max(0,Math.min(100,n)));el.textContent=n;$('score').style.borderColor=n>=85?'#4cd964':n>=60?'#ffd23f':'#ff6b6b'}
 
 /* 인물: 얼굴·상반신 중심, 눈높이를 삼분할 선에 */
 function person(W,H){
-const [a,b]=grid(W,H);
+const [a,b]=grid(W,H);compGuide(W,H);
 const s=manual||face;
-[[a,a],[b,a],[a,b],[b,b]].forEach(([x,y])=>ring(W*x,H*y,10,'rgba(255,210,63,.9)',2));
-if(!s){say('인물의 얼굴을 한 번 탭하세요','얼굴 자동 인식: '+detStatus+' · 탭하면 삼분할 위치를 안내합니다');return}
-const tx=Math.abs(s.cx-a)<Math.abs(s.cx-b)?a:b, ty=a+(s.manual?0:0.02);
+if(comp==='thirds'||comp==='golden')[[a,a],[b,a],[a,b],[b,b]].forEach(([x,y])=>ring(W*x,H*y,10,'rgba(255,210,63,.9)',2));
+if(!s){setScore(null);say('인물의 얼굴을 한 번 탭하세요','얼굴 자동 인식: '+detStatus+' · 탭하면 구도 위치를 안내합니다');return}
+let tx=Math.abs(s.cx-a)<Math.abs(s.cx-b)?a:b;let ty=a;
+if(comp==='sym'||comp==='center')tx=0.5;
+if(comp==='space'){tx=0.3;ty=0.68}
+if(comp==='frame'){tx=0.5;ty=0.4}
+if(s.gaze&&Math.abs(s.gaze)>0.25)tx=s.gaze>0?a:b; /* 시선 반대쪽에 얼굴, 보는 쪽 여백 확보 */
+if(s.group)tx=0.5; /* 단체 사진은 가운데 */
 const x=s.cx*W,y=s.cy*H;
 dot(x,y,8,'#fff');ring(W*tx,H*ty,22,'#ffd23f');line(x,y,W*tx,H*ty,'#ffd23f',2);
 const dx=s.cx-tx,dy=s.cy-ty,msgs=[];
@@ -161,33 +264,46 @@ if(s.h){
 if(s.h<0.08)msgs.push('조금 더 다가가세요');
 else if(s.h>0.30)msgs.push('조금 뒤로 물러나세요');
 }
-if(s.n>1)msgs.push(s.n+'명 감지: 가장 큰 얼굴 기준');
-const ok=Math.abs(dx)<=0.05&&Math.abs(dy)<=0.05;
+if(s.group)msgs.push(s.n+'명 단체 사진: 전체 중심 기준');
+else if(s.n>1)msgs.push(s.n+'명 감지');
+/* 구도 점수: 눈높이선·머리여백·시선여백·피사체크기·수평 */
+let score=null;
+if(s.h){
+const eye=s.eyeY??(s.cy-s.h*0.18);
+const headroom=(s.top!=null?s.top:s.cy-s.h/2)/s.h;
+const gaze=s.group?0:s.gaze;
+const gazeRoom=gaze>0.25?(1-s.cx):gaze<-0.25?s.cx:0.5;
+score=30*falloff(eye-ty,0.22)+20*falloff(headroom-0.75,1.1)+20*clamp01(gazeRoom/0.62)+20*(s.h<0.08?falloff(0.08-s.h,0.08):s.h>0.30?falloff(s.h-0.30,0.25):1)+10*(hasOri?falloff(roll,8):0.7);
+if(headroom<0.25)msgs.push('머리 위 여백이 좁아요: 카메라를 위로');
+else if(headroom>1.6)msgs.push('머리 위 여백이 넓어요: 카메라를 아래로');
+if(Math.abs(gaze||0)>0.25&&gazeRoom<0.38)msgs.push('시선 방향 여백을 더 주세요');
+if(hasOri&&Math.abs(roll)>3)msgs.push('수평을 맞추세요');
+}
+setScore(score);
+const ok=score!=null?score>=85:(Math.abs(dx)<=0.05&&Math.abs(dy)<=0.05);
 say(ok?'좋은 위치입니다!':msgs.join(' · '),
-ok?'눈높이가 삼분할 선에 맞았어요. 머리 위 여백도 확인하세요':'노란 원에 얼굴(눈)을 맞추세요'+(s.manual?' · 다시 탭하면 재지정':''),ok);
+ok?'눈높이·여백·크기가 잘 맞았어요':'노란 원에 눈높이를 맞추세요'+(s.manual?' · 다시 탭하면 재지정':''),ok);
 }
 /* 전신: 머리부터 발끝까지, 몸 윤곽 가이드 + 거리·높이 안내 */
 function fullbody(W,H){
 const a=1/3,b=2/3;
-line(W*a,0,W*a,H,'rgba(255,255,255,.3)',1);line(W*b,0,W*b,H,'rgba(255,255,255,.3)',1);line(W*.5,0,W*.5,H,'rgba(255,255,255,.3)',1);
+line(W*a,0,W*a,H,'rgba(255,255,255,.3)',1);line(W*b,0,W*b,H,'rgba(255,255,255,.3)',1);line(W*.5,0,W*.5,H,'rgba(255,255,255,.3)',1)
 const s=manual||face;
 const headY=0.14,headR=0.05,footY=0.9;
-/* 발끝 선 */
-ctx.setLineDash([10*(devicePixelRatio||1),8*(devicePixelRatio||1)]);
+ctx.setLineDash([10*DPR(),8*DPR()]);
 line(W*0.1,H*footY,W*0.9,H*footY,'rgba(255,210,63,.85)',2);
 ctx.setLineDash([]);
-ctx.fillStyle='rgba(255,210,63,.95)';ctx.font=(13*(devicePixelRatio||1))+'px sans-serif';ctx.textAlign='left';
+ctx.fillStyle='rgba(255,210,63,.95)';ctx.font=(13*DPR())+'px sans-serif';ctx.textAlign='left';
 ctx.fillText('발끝',W*0.1,H*footY-6);
 const targets=[a,0.5,b];
 const tx=s?targets.reduce((p,c)=>Math.abs(c-s.cx)<Math.abs(p-s.cx)?c:p):0.5;
-/* 목표 몸 윤곽 */
 const X=W*tx,sh=H*(headY+headR+0.03),hip=H*0.52;
-ctx.strokeStyle='rgba(255,210,63,.8)';ctx.lineWidth=3*(devicePixelRatio||1);
+ctx.strokeStyle='rgba(255,210,63,.8)';ctx.lineWidth=3*DPR();
 ctx.beginPath();ctx.arc(X,H*headY,H*headR,0,7);ctx.stroke();
 ctx.beginPath();ctx.moveTo(X-W*0.17,sh+H*0.02);ctx.lineTo(X+W*0.17,sh+H*0.02);ctx.lineTo(X+W*0.12,hip);ctx.lineTo(X+W*0.1,H*footY);ctx.moveTo(X-W*0.17,sh+H*0.02);ctx.lineTo(X-W*0.12,hip);ctx.lineTo(X-W*0.1,H*footY);ctx.moveTo(X-W*0.12,hip);ctx.lineTo(X+W*0.12,hip);ctx.stroke();
 let tilt='';
 if(hasOri&&Math.abs(pitch-90)>12)tilt=pitch<90?' · 폰이 위로 젖혀졌어요: 수직으로 세우세요':' · 폰이 아래로 숙여졌어요: 수직으로 세우세요';
-if(!s){say('전신이 들어오게 서서 머리를 탭하세요','얼굴 자동 인식: '+detStatus+' · 카메라는 허리~가슴 높이, 폰은 수직'+tilt);return}
+if(!s){setScore(null);say('전신이 들어오게 서서 머리를 탭하세요','얼굴 자동 인식: '+detStatus+' · 카메라는 허리~가슴 높이, 폰은 수직'+tilt);return}
 dot(s.cx*W,s.cy*H,8,'#fff');
 const dx=s.cx-tx,dy=s.cy-headY,msgs=[];
 line(s.cx*W,s.cy*H,X,H*headY,'#ffd23f',2);
@@ -201,59 +317,70 @@ if(dy>0.05)msgs.push('카메라를 아래로');else if(dy<-0.05)msgs.push('카�
 }else{
 if(dy>0.05)msgs.push('카메라를 아래로');else if(dy<-0.05)msgs.push('카메라를 위로');
 }
+setScore(s.h?35*falloff(dx,0.3)+35*(s.h<0.09?falloff(0.09-s.h,0.09):s.h>0.15?falloff(s.h-0.15,0.1):1)+20*falloff(dy,0.2)+10*(hasOri?falloff(roll,8):0.7):null);
 const ok=!msgs.length&&!!s.h;
 say(ok?'전신 구도 좋아요!':(msgs.join(' · ')||'머리를 탭해 위치를 지정했어요'),
 ok?'머리 위 여백과 발끝 선을 확인하세요. 낮은 앵글이면 다리가 길어 보여요'+tilt:'몸 윤곽 안에 머리부터 발끝까지 맞추세요'+tilt,ok);
 }
 function land(W,H){
-const [a,b]=grid(W,H);
-line(0,H,W,0,'rgba(255,255,255,.25)',1);line(0,0,W,H,'rgba(255,255,255,.25)',1);
+const [a,b]=grid(W,H);compGuide(W,H);
+line(0,H,W,0,'rgba(255,255,255,.25)',1);line(0,0,W,H,'rgba(255,255,255,.25)',1)
 const lvl=hasOri?roll:0;
 const rad=lvl*Math.PI/180;
 const L=W*0.34,cx=W/2,cy=H/2;
 const good=Math.abs(lvl)<1.5;
 line(cx-L*Math.cos(rad),cy-L*Math.sin(rad),cx+L*Math.cos(rad),cy+L*Math.sin(rad),good?'#4cd964':'#ff6b6b',3);
 line(cx-L*0.5,cy,cx-L*0.2,cy,'rgba(255,255,255,.9)',2);line(cx+L*0.2,cy,cx+L*0.5,cy,'rgba(255,255,255,.9)',2);
-ctx.fillStyle='rgba(255,210,63,.95)';ctx.font=(14*(devicePixelRatio||1))+'px sans-serif';ctx.textAlign='left';
+ctx.fillStyle='rgba(255,210,63,.95)';ctx.font=(14*DPR())+'px sans-serif';ctx.textAlign='left';
 ctx.fillText('위 1/3: 앞경치 강조',8,H*a-8);ctx.fillText('아래 1/3: 하늘 강조',8,H*b-8);
-if(!hasOri){say('수평선을 삼분할 선에 맞추세요','기울기 센서 권한이 없어 수평 표시는 생략됩니다');return}
+const e=expState();
+setScore(hasOri?70*falloff(lvl,6)+30*(e.t==='적정'?1:0.5):null);
+if(!hasOri){say('수평선을 구도선에 맞추세요','기울기 센서 권한이 없어 수평 표시는 생략됩니다');return}
 if(good)say('수평이 맞았어요!','수평선을 위/아래 1/3 선에 두고, 앞쪽에 길·물·돌 같은 요소를 대각선으로 배치하세요',true);
-else say(Math.abs(lvl).toFixed(0)+'° 기울었어요 — 폰을 '+(lvl>0?'왼쪽':'오른쪽')+'으로 돌리세요','수평선을 삼분할 선에 맞추세요');
+else say(Math.abs(lvl).toFixed(0)+'° 기울었어요 — 폰을 '+(lvl>0?'왼쪽':'오른쪽')+'으로 돌리세요','수평선을 구도선에 맞추세요');
 }
 function food(W,H){
+const e=expState();
+setScore(hasOri?((pitch<25||(pitch>=30&&pitch<=65))?(e.t==='적정'?95:75):55):null);
 const a=1/3,b=2/3;
 const flat=pitch<25,ang45=pitch>=30&&pitch<=65;
 const cx=W/2,cy=H/2;
 if(!hasOri){
 grid(W,H);
-say('음식을 삼분할 교차점에 두세요','기울기 센서 권한이 없어 각도 판정은 생략됩니다(시작 시 모션 권한 허용)');
+say('음식을 구도선 교차점에 두세요','기울기 센서 권한이 없어 각도 판정은 생략됩니다(시작 시 모션 권한 허용)');
 }else if(flat){
-ring(cx,cy,Math.min(W,H)*0.36/(devicePixelRatio||1),'rgba(255,255,255,.8)',2);ring(cx,cy,Math.min(W,H)*0.12/(devicePixelRatio||1),'rgba(255,255,255,.4)',1.5);
+ring(cx,cy,Math.min(W,H)*0.36/DPR(),'rgba(255,255,255,.8)',2);ring(cx,cy,Math.min(W,H)*0.12/DPR(),'rgba(255,255,255,.4)',1.5);
 line(cx,0,cx,H,'rgba(255,255,255,.4)');line(0,cy,W,cy,'rgba(255,255,255,.4)');
 say('탑뷰(90°) 플랫레이','접시를 원 안에 두고, 둘레에 수저·음료 등을 대각선으로 배치하세요',true);
 }else if(ang45){
 grid(W,H);
-ring(W*b,H*b,Math.min(W,H)*0.2/(devicePixelRatio||1),'rgba(255,210,63,.9)',3);
+ring(W*b,H*b,Math.min(W,H)*0.2/DPR(),'rgba(255,210,63,.9)',3);
 say('45° 앵글 좋음','주 음식을 노란 원(오른쪽 아래 교차점)에 두고 위쪽 여백은 배경으로 비우세요',true);
 }else{
 grid(W,H);
 say(pitch>=65?'폰을 더 눕혀 주세요':'45° 또는 90°가 좋아요',`현재 각도 ${Math.round(pitch)}° — 45°(비스듬히) 또는 바로 위에서 90°로 찍어 보세요`);
 }
-if(hasOri){ctx.fillStyle='#fff';ctx.font=(14*(devicePixelRatio||1))+'px sans-serif';ctx.textAlign='right';ctx.fillText(Math.round(pitch)+'°',W-12,H-170*(devicePixelRatio||1));}
+if(hasOri){ctx.fillStyle='#fff';ctx.font=(14*DPR())+'px sans-serif';ctx.textAlign='right';ctx.fillText(Math.round(pitch)+'°',W-12,H-170*DPR());}
 }
 
 function loop(){
 try{
 resize();ctx.clearRect(0,0,cv.width,cv.height);
+const now=performance.now();
+sampleLum(now);
 if(mode==='person'||mode==='full')detect();
 const W=cv.width,H=cv.height;
 if(mode==='person')person(W,H);else if(mode==='full')fullbody(W,H);else if(mode==='land')land(W,H);else food(W,H);
+const ex=expState();$('exp').textContent='노출 '+ex.t;$('exp').style.borderColor=ex.c;
+const vis=showGuide?'visible':'hidden';
+$('tip').style.visibility=vis;$('score').style.visibility=vis;$('exp').style.visibility=vis;
+if(!showGuide)ctx.clearRect(0,0,cv.width,cv.height);
 }catch(e){say('오류: '+e.message)}
 requestAnimationFrame(loop);
 }
 
-/* 촬영: 화면에 보이는 영역 그대로 잘라서 저장 */
-$('shot').onclick=()=>{
+/* 촬영: 화면에 보이는 영역 그대로 잘라서 저장 (가이드선은 포함되지 않음) */
+function snap(){
 if(!v.videoWidth)return;
 const k=cover();
 const cw=Math.round(k.sw/k.sc),ch=Math.round(k.sh/k.sc);
@@ -270,6 +397,16 @@ if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({f
 }catch(e){if(e&&e.name==='AbortError')return}
 $('pvimg').src=URL.createObjectURL(b);$('pv').hidden=false;
 },'image/jpeg',0.95);
+}
+$('shot').onclick=()=>{
+if(counting)return;
+if(!timerSec){snap();return}
+counting=true;let n=timerSec;$('cd').textContent=n;$('cd').hidden=false;
+const iv=setInterval(()=>{
+n--;
+if(n<=0){clearInterval(iv);$('cd').hidden=true;counting=false;snap()}
+else $('cd').textContent=n;
+},1000);
 };
 $('pvclose').onclick=()=>{$('pv').hidden=true};
 </script>
