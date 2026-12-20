@@ -101,11 +101,17 @@ const d=await m.FaceDetector.createFromOptions(fs,{baseOptions:{modelAssetPath:'
 detector={type:'mp',d};detStatus='자동';
 }catch(e){detector=null;detStatus='사용 불가(탭으로 지정)'}
 }
+/* 화면(cover)에 보이는 영역 기준 좌표 변환 */
+function cover(){
+const W=v.videoWidth,H=v.videoHeight,sw=cv.clientWidth,sh=cv.clientHeight;
+const sc=Math.max(sw/W,sh/H);
+return{W,H,sw,sh,sc,ox:(sw-W*sc)/2,oy:(sh-H*sc)/2};
+}
 async function detect(){
-if(!detector||v.readyState<2)return;
+if(!detector||v.readyState<2||!v.videoWidth)return;
 const now=performance.now();if(now-lastDet<150)return;lastDet=now;
 try{
-const W=v.videoWidth,H=v.videoHeight;let boxes=[];
+const k=cover();let boxes=[];
 if(detector.type==='native'){
 const r=await detector.d.detect(v);boxes=r.map(f=>f.boundingBox);
 }else{
@@ -114,9 +120,9 @@ boxes=r.detections.map(x=>x.boundingBox).map(b=>({x:b.originX,y:b.originY,width:
 }
 if(boxes.length){
 const b=boxes.sort((a,c)=>c.width*c.height-a.width*a.height)[0];
-let cx=(b.x+b.width/2)/W,cy=(b.y+b.height/2)/H;
+let cx=((b.x+b.width/2)*k.sc+k.ox)/k.sw,cy=((b.y+b.height/2)*k.sc+k.oy)/k.sh;
 if(facing==='user')cx=1-cx;
-face={cx,cy,h:b.height/H,n:boxes.length,t:now};
+face={cx,cy,h:b.height*k.sc/k.sh,n:boxes.length,t:now};
 }else if(face&&now-face.t>800)face=null;
 }catch(e){}
 }
@@ -143,7 +149,7 @@ const [a,b]=grid(W,H);
 const s=manual||face;
 [[a,a],[b,a],[a,b],[b,b]].forEach(([x,y])=>ring(W*x,H*y,10,'rgba(255,210,63,.9)',2));
 if(!s){say('인물의 얼굴을 한 번 탭하세요','얼굴 자동 인식: '+detStatus+' · 탭하면 삼분할 위치를 안내합니다');return}
-const tx=Math.abs(s.cx-a)<Math.abs(s.cx-b)?a:b, ty=a;
+const tx=Math.abs(s.cx-a)<Math.abs(s.cx-b)?a:b, ty=a+(s.manual?0:0.02);
 const x=s.cx*W,y=s.cy*H;
 dot(x,y,8,'#fff');ring(W*tx,H*ty,22,'#ffd23f');line(x,y,W*tx,H*ty,'#ffd23f',2);
 const dx=s.cx-tx,dy=s.cy-ty,msgs=[];
@@ -151,7 +157,7 @@ if(dx>0.05)msgs.push('카메라를 오른쪽으로');else if(dx<-0.05)msgs.push(
 if(dy>0.05)msgs.push('카메라를 아래로');else if(dy<-0.05)msgs.push('카메라를 위로');
 if(s.h){
 if(s.h<0.08)msgs.push('조금 더 다가가세요');
-else if(s.h>0.32)msgs.push('조금 뒤로 물러나세요');
+else if(s.h>0.30)msgs.push('조금 뒤로 물러나세요');
 }
 if(s.n>1)msgs.push(s.n+'명 감지: 가장 큰 얼굴 기준');
 const ok=Math.abs(dx)<=0.05&&Math.abs(dy)<=0.05;
@@ -205,12 +211,16 @@ if(mode==='person')person(W,H);else if(mode==='land')land(W,H);else food(W,H);
 requestAnimationFrame(loop);
 }
 
+/* 촬영: 화면에 보이는 영역 그대로 잘라서 저장 */
 $('shot').onclick=()=>{
 if(!v.videoWidth)return;
-const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;
+const k=cover();
+const cw=Math.round(k.sw/k.sc),ch=Math.round(k.sh/k.sc);
+const sx=Math.round((k.W-cw)/2),sy=Math.round((k.H-ch)/2);
+const c=document.createElement('canvas');c.width=cw;c.height=ch;
 const g=c.getContext('2d');
-if(facing==='user'){g.translate(c.width,0);g.scale(-1,1)}
-g.drawImage(v,0,0);
+if(facing==='user'){g.translate(cw,0);g.scale(-1,1)}
+g.drawImage(v,sx,sy,cw,ch,0,0,cw,ch);
 c.toBlob(async b=>{
 if(!b)return;
 const f=new File([b],'photo_'+Date.now()+'.jpg',{type:'image/jpeg'});
