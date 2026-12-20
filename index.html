@@ -39,6 +39,8 @@ video,canvas#ov{position:absolute;inset:0;width:100%;height:100%;object-fit:cove
 #pv{position:fixed;inset:0;background:#000;z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px}
 #pv img{max-width:100%;max-height:72%;object-fit:contain;border-radius:8px}
 #pv p{margin:0;text-align:center;font-size:15px;line-height:1.5}
+#pv .btns{display:flex;gap:10px}
+#pv button.sec{background:rgba(255,255,255,.2);color:#fff}
 #pv button{border:0;background:#ffd23f;color:#000;font-size:16px;font-weight:700;border-radius:22px;padding:11px 28px}
 </style>
 </head>
@@ -82,8 +84,8 @@ video,canvas#ov{position:absolute;inset:0;width:100%;height:100%;object-fit:cove
 </div>
 <div id="pv" hidden>
 <img id="pvimg" alt="촬영한 사진">
-<p>사진을 <b>길게 누르고</b> "사진에 저장"을 선택하세요.</p>
-<button id="pvclose">닫기</button>
+<p id="pvmsg">사진을 사진첩에 저장할까요?</p>
+<div class="btns"><button id="pvsave">사진첩에 저장</button><button id="pvclose" class="sec">다시 찍기</button></div>
 </div>
 <script>
 const $=id=>document.getElementById(id);
@@ -92,6 +94,7 @@ const DPR=()=>devicePixelRatio||1;
 let mode='person',facing='environment',stream=null;
 let comp='thirds',golden=false,showGuide=true,timerSec=0,counting=false;
 let roll=0,pitch=90,hasOri=false;
+let pend=null;
 let face=null,manual=null,detector=null,lastDet=0,detStatus='로딩 중';
 
 $('go').onclick=async()=>{
@@ -109,7 +112,8 @@ initDetector();requestAnimationFrame(loop);
 };
 async function openCam(){
 if(stream)stream.getTracks().forEach(t=>t.stop());
-stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing},audio:false});
+const tries=[{width:{ideal:3840},height:{ideal:2160}},{width:{ideal:1920},height:{ideal:1080}},{}];
+for(const r of tries){try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing,...r},audio:false});break}catch(e){if(r===tries[2])throw e}}
 v.srcObject=stream;await v.play();
 v.style.transform=facing==='user'?'scaleX(-1)':'none';
 }
@@ -379,7 +383,7 @@ if(!showGuide)ctx.clearRect(0,0,cv.width,cv.height);
 requestAnimationFrame(loop);
 }
 
-/* 촬영: 화면에 보이는 영역 그대로 잘라서 저장 (가이드선은 포함되지 않음) */
+/* 촬영: 화면에 보이는 영역 그대로 잘라서 미리보기 → 저장 여부 확인 (가이드선은 포함되지 않음) */
 function snap(){
 if(!v.videoWidth)return;
 const k=cover();
@@ -389,14 +393,10 @@ const c=document.createElement('canvas');c.width=cw;c.height=ch;
 const g=c.getContext('2d');
 if(facing==='user'){g.translate(cw,0);g.scale(-1,1)}
 g.drawImage(v,sx,sy,cw,ch,0,0,cw,ch);
-c.toBlob(async b=>{
+c.toBlob(b=>{
 if(!b)return;
-const f=new File([b],'photo_'+Date.now()+'.jpg',{type:'image/jpeg'});
-try{
-if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});return}
-}catch(e){if(e&&e.name==='AbortError')return}
-$('pvimg').src=URL.createObjectURL(b);$('pv').hidden=false;
-},'image/jpeg',0.95);
+pend=b;$('pvimg').src=URL.createObjectURL(b);$('pvmsg').textContent='사진을 사진첩에 저장할까요?';$('pv').hidden=false;
+},'image/jpeg',0.98);
 }
 $('shot').onclick=()=>{
 if(counting)return;
@@ -408,7 +408,16 @@ if(n<=0){clearInterval(iv);$('cd').hidden=true;counting=false;snap()}
 else $('cd').textContent=n;
 },1000);
 };
-$('pvclose').onclick=()=>{$('pv').hidden=true};
+function closePv(){$('pv').hidden=true;URL.revokeObjectURL($('pvimg').src);pend=null}
+$('pvclose').onclick=closePv;
+$('pvsave').onclick=async()=>{
+if(!pend)return;
+const f=new File([pend],'photo_'+Date.now()+'.jpg',{type:'image/jpeg'});
+try{
+if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});closePv();toast('공유창에서 "이미지 저장"을 눌렀다면 저장 완료');return}
+}catch(e){if(e&&e.name==='AbortError')return}
+$('pvmsg').textContent='사진을 길게 누르고 "사진에 저장"을 선택하세요.';
+};
 </script>
 </body>
 </html>
