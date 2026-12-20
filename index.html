@@ -14,8 +14,8 @@ video,canvas#ov{position:absolute;inset:0;width:100%;height:100%;object-fit:cove
 #tip.ok{background:rgba(30,160,80,.75)}
 #sub{font-size:12px;opacity:.85;margin-top:2px}
 #bar{position:fixed;left:0;right:0;bottom:0;padding:10px 12px calc(env(safe-area-inset-bottom) + 14px);background:linear-gradient(transparent,rgba(0,0,0,.75));display:flex;flex-direction:column;gap:12px;align-items:center}
-.modes{display:flex;gap:8px}
-.modes button{border:0;border-radius:20px;padding:9px 18px;font-size:15px;background:rgba(255,255,255,.18);color:#fff}
+.modes{display:flex;gap:6px}
+.modes button{border:0;border-radius:20px;padding:9px 14px;font-size:14px;background:rgba(255,255,255,.18);color:#fff}
 .modes button.on{background:#ffd23f;color:#000;font-weight:700}
 .row{display:flex;align-items:center;justify-content:space-between;width:100%;max-width:420px}
 .small{border:0;background:rgba(255,255,255,.18);color:#fff;border-radius:50%;width:46px;height:46px;font-size:18px}
@@ -33,7 +33,7 @@ video,canvas#ov{position:absolute;inset:0;width:100%;height:100%;object-fit:cove
 <body>
 <div id="start">
 <h2>구도 가이드 카메라</h2>
-<p>사람 · 풍경 · 음식 모드별로 구도 가이드를 화면에 겹쳐 보여 줍니다. 카메라와 기울기 센서 권한이 필요하며, 영상은 기기 밖으로 전송되지 않습니다.</p>
+<p>인물 · 전신 · 풍경 · 음식 모드별로 구도 가이드를 화면에 겹쳐 보여 줍니다. 카메라와 기울기 센서 권한이 필요하며, 영상은 기기 밖으로 전송되지 않습니다.</p>
 <button id="go">시작하기</button>
 <p id="err" style="color:#ff8a8a"></p>
 </div>
@@ -44,7 +44,8 @@ video,canvas#ov{position:absolute;inset:0;width:100%;height:100%;object-fit:cove
 <div id="tip" hidden><div id="msg">-</div><div id="sub"></div></div>
 <div id="bar" hidden>
 <div class="modes">
-<button data-m="person" class="on">사람</button>
+<button data-m="person" class="on">인물</button>
+<button data-m="full">전신</button>
 <button data-m="land">풍경</button>
 <button data-m="food">음식</button>
 </div>
@@ -127,7 +128,7 @@ face={cx,cy,h:b.height*k.sc/k.sh,n:boxes.length,t:now};
 }catch(e){}
 }
 cv.addEventListener('pointerdown',e=>{
-if(mode!=='person')return;
+if(mode!=='person'&&mode!=='full')return;
 const r=cv.getBoundingClientRect();
 const x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
 manual={cx:x,cy:y,h:null,n:1,t:performance.now(),manual:true};
@@ -144,6 +145,7 @@ return[a,b];
 }
 function say(t,s='',ok=false){$('msg').textContent=t;$('sub').textContent=s;$('tip').classList.toggle('ok',ok)}
 
+/* 인물: 얼굴·상반신 중심, 눈높이를 삼분할 선에 */
 function person(W,H){
 const [a,b]=grid(W,H);
 const s=manual||face;
@@ -163,6 +165,45 @@ if(s.n>1)msgs.push(s.n+'명 감지: 가장 큰 얼굴 기준');
 const ok=Math.abs(dx)<=0.05&&Math.abs(dy)<=0.05;
 say(ok?'좋은 위치입니다!':msgs.join(' · '),
 ok?'눈높이가 삼분할 선에 맞았어요. 머리 위 여백도 확인하세요':'노란 원에 얼굴(눈)을 맞추세요'+(s.manual?' · 다시 탭하면 재지정':''),ok);
+}
+/* 전신: 머리부터 발끝까지, 몸 윤곽 가이드 + 거리·높이 안내 */
+function fullbody(W,H){
+const a=1/3,b=2/3;
+line(W*a,0,W*a,H,'rgba(255,255,255,.3)',1);line(W*b,0,W*b,H,'rgba(255,255,255,.3)',1);line(W*.5,0,W*.5,H,'rgba(255,255,255,.3)',1);
+const s=manual||face;
+const headY=0.14,headR=0.05,footY=0.9;
+/* 발끝 선 */
+ctx.setLineDash([10*(devicePixelRatio||1),8*(devicePixelRatio||1)]);
+line(W*0.1,H*footY,W*0.9,H*footY,'rgba(255,210,63,.85)',2);
+ctx.setLineDash([]);
+ctx.fillStyle='rgba(255,210,63,.95)';ctx.font=(13*(devicePixelRatio||1))+'px sans-serif';ctx.textAlign='left';
+ctx.fillText('발끝',W*0.1,H*footY-6);
+const targets=[a,0.5,b];
+const tx=s?targets.reduce((p,c)=>Math.abs(c-s.cx)<Math.abs(p-s.cx)?c:p):0.5;
+/* 목표 몸 윤곽 */
+const X=W*tx,sh=H*(headY+headR+0.03),hip=H*0.52;
+ctx.strokeStyle='rgba(255,210,63,.8)';ctx.lineWidth=3*(devicePixelRatio||1);
+ctx.beginPath();ctx.arc(X,H*headY,H*headR,0,7);ctx.stroke();
+ctx.beginPath();ctx.moveTo(X-W*0.17,sh+H*0.02);ctx.lineTo(X+W*0.17,sh+H*0.02);ctx.lineTo(X+W*0.12,hip);ctx.lineTo(X+W*0.1,H*footY);ctx.moveTo(X-W*0.17,sh+H*0.02);ctx.lineTo(X-W*0.12,hip);ctx.lineTo(X-W*0.1,H*footY);ctx.moveTo(X-W*0.12,hip);ctx.lineTo(X+W*0.12,hip);ctx.stroke();
+let tilt='';
+if(hasOri&&Math.abs(pitch-90)>12)tilt=pitch<90?' · 폰이 위로 젖혀졌어요: 수직으로 세우세요':' · 폰이 아래로 숙여졌어요: 수직으로 세우세요';
+if(!s){say('전신이 들어오게 서서 머리를 탭하세요','얼굴 자동 인식: '+detStatus+' · 카메라는 허리~가슴 높이, 폰은 수직'+tilt);return}
+dot(s.cx*W,s.cy*H,8,'#fff');
+const dx=s.cx-tx,dy=s.cy-headY,msgs=[];
+line(s.cx*W,s.cy*H,X,H*headY,'#ffd23f',2);
+if(dx>0.06)msgs.push('카메라를 오른쪽으로');else if(dx<-0.06)msgs.push('카메라를 왼쪽으로');
+if(s.h){
+if(s.h<0.09)msgs.push('조금 더 다가가세요(전신이 작아요)');
+else if(s.h>0.15)msgs.push('뒤로 물러나세요(발끝이 잘려요)');
+else{
+if(dy>0.05)msgs.push('카메라를 아래로');else if(dy<-0.05)msgs.push('카메라를 위로');
+}
+}else{
+if(dy>0.05)msgs.push('카메라를 아래로');else if(dy<-0.05)msgs.push('카메라를 위로');
+}
+const ok=!msgs.length&&!!s.h;
+say(ok?'전신 구도 좋아요!':(msgs.join(' · ')||'머리를 탭해 위치를 지정했어요'),
+ok?'머리 위 여백과 발끝 선을 확인하세요. 낮은 앵글이면 다리가 길어 보여요'+tilt:'몸 윤곽 안에 머리부터 발끝까지 맞추세요'+tilt,ok);
 }
 function land(W,H){
 const [a,b]=grid(W,H);
@@ -204,9 +245,9 @@ if(hasOri){ctx.fillStyle='#fff';ctx.font=(14*(devicePixelRatio||1))+'px sans-ser
 function loop(){
 try{
 resize();ctx.clearRect(0,0,cv.width,cv.height);
-if(mode==='person')detect();
+if(mode==='person'||mode==='full')detect();
 const W=cv.width,H=cv.height;
-if(mode==='person')person(W,H);else if(mode==='land')land(W,H);else food(W,H);
+if(mode==='person')person(W,H);else if(mode==='full')fullbody(W,H);else if(mode==='land')land(W,H);else food(W,H);
 }catch(e){say('오류: '+e.message)}
 requestAnimationFrame(loop);
 }
